@@ -3,6 +3,8 @@
 
   versus   - Versus Room always unlocked (skip the "clear the Secret Room once" lock)
   biscuit  - Biscuits can only go up, never down (spending is ignored)
+  quickstart - Lobby Quick Start buttons (Individual Match / Team Match) show
+               "No room fits the criteria" instead of locking the lobby
 
 Usage (run from anywhere):
     python astro_patch.py                         # game = current folder, apply all
@@ -40,6 +42,21 @@ PATCHES = {
                        "cccccccccccccccccccccccccccc"),
          bytes.fromhex("89c88b4c24048b5424083b901cdc2c007c167f083b8818dc2c00720c"
                        "898818dc2c0089901cdc2c00c20800cccccccccc")),
+    ],
+    "quickstart": [
+        # The lobby's Quick Start buttons lock the screen and send packet 0x2023
+        # ("find me a room"). The local server never answers with 0x2024 (room
+        # found) or 0x2025 (no room), so the lobby stays locked. Replace the
+        # lock + send in both button handlers with what the 0x2025 handler shows:
+        #   push 0x6BAE68 ("No room fits the criteria...") / push 5
+        #   mov ecx,0x6F9778 / call 0x42D580 / mov ecx,eax / call 0x4E1C00
+        #   jmp <function end>
+        # 0x4F81B9: TEAM button handler (0x4F8150)
+        (0xF81B9, bytes.fromhex("6a008b4de8e87d45f3ff8d4df8e80509000066c745fc03008d4d"),
+                  bytes.fromhex("6868ae6b006a05b978976f00e8b653f3ff8bc8e82f9afeffeb1f")),
+        # 0x4F8269: INDIVIDUAL button handler (0x4F8200)
+        (0xF8269, bytes.fromhex("6a008b4de8e8cd44f3ff8d4df8e85508000066c745fc01008d4d"),
+                  bytes.fromhex("6868ae6b006a05b978976f00e80653f3ff8bc8e87f99feffeb1f")),
     ],
 }
 

@@ -15,9 +15,10 @@ These mods work with files with these checksums:
 | Tool | What it does |
 |---|---|
 | [`launcher/`](launcher) | One-click launcher: starts the local server hidden, presses its *Start Game* button, closes it when you quit |
-| [`patches/`](patches) | Exe patches: Versus Room always unlocked, biscuits never decrease |
+| [`patches/`](patches) | Exe patches: Versus Room always unlocked, biscuits never decrease, lobby Quick Start buttons no longer lock up |
 | [`text/`](text) | Extract every Korean string and write translations back in place (full English translation included) |
 | [`images/`](images) | Unpack `.hsp` texture archives, find images with Korean text, and repack edited PNGs |
+| [`songs/`](songs) | List the song table, add the 5 cut songs and the 24 Secret Room `sv_` charts to the normal list, remove NEW/HOT badges |
 
 All tools were written against the client **Astro Ranger v1.0.0.21** (`Astro Ranger.exe`, 3,244,032 bytes). The scripts check the original bytes before changing anything and stop if they don't match.
 
@@ -88,6 +89,7 @@ python /path/to/astro_patch.py                                         # from in
 |---|---|---|
 | `versus` | `0x1E5970` | `jne` → `jmp`. The character-info handler sets a *Secret Room not cleared* lock when packet byte `+0xD88` is 0, and `Start.exe` always sends 0. The lock is never set now. |
 | `biscuit` | `0x1F2B20` | The biscuit setter (64-bit value at `this+0x2CDC18`) is rewritten to store the new value only if it is **≥** the current one, so spending is ignored and rewards still add up. |
+| `quickstart` | `0xF81B9`, `0xF8269` | The lobby's Quick Start buttons (*Individual Match*, *Team Match*) lock the screen and send packet `0x2023` (find a room). `Start.exe` never answers with `0x2024` (room found) or `0x2025` (no room), so the lobby stays locked. Both button handlers now skip the lock and the request and show the game's own *No room fits the criteria* message, as the `0x2025` reply would.
 
 ---
 
@@ -128,6 +130,40 @@ Two details in the exe:
 
 - **Inlined string copies.** MSVC copied a few short strings with fixed-size moves. They were checked: longer English still ends correctly because the destination buffer is zeroed right after the copy.
 - **The name "혁" (Hyuk)** is copied as exactly 3 bytes, so `apply` also rewrites that code (at `0x1ABC7D`) to store `"Hyuk"` and moves the buffer clear by one byte.
+
+## Songs
+
+```bash
+# print the song table (--all also shows the Secret Room entries)
+python songs/astro_songs.py list --game "D:/Games/AstroRanger"
+
+# add the cut songs and sv_ charts, remove the NEW/HOT badges
+# (edits Datas/Table/ARDB.gin; the original is kept as ARDB.gin.bak_songs)
+python songs/astro_songs.py add --game "D:/Games/AstroRanger"
+
+# only some of it, or write to another file
+python songs/astro_songs.py add --game "D:/Games/AstroRanger" --no-sv --keep-badges --out ARDB_new.gin
+```
+
+The game has **one song table**, in `Datas/Table/ARDB.gin`. It has room for 500 entries (0x86C bytes each, from `0x4AC24`), and the number in use is stored at `0x1BAEB0`. The stock table has 265 entries:
+
+- **237 normal charts:** 79 songs with Easy, Normal and Hard each
+- **28 Secret Room charts**, marked by a flag at `+0x850`. The Secret Room offers only those whose value range (`+0x854`–`+0x858`) covers a value from your character. 24 are special `sv_` charts; the other 4 are the regular Easy charts of *Wonder Land*, *Bouken Desho Desho?*, *Love Song* and *d-ESTi-nation*.
+
+The song list is built straight from this table, with no ownership check on the client side. The only other flag, `+0x04`, keeps a chart out of Random pick. `+0x08` is the NEW (1) / HOT (2) badge, which also sorts those songs first.
+
+`add` fills empty slots, so the file keeps its size and nothing else in it moves:
+
+| Added | Entries | Notes |
+|---|---|---|
+| `01_049_uzzuda`, `01_055_peace`, `01_057_nangmancat`, `01_074_fineday`, `05_005_dde` | 15 | Music and Easy/Normal/Hard charts are in the game but not in the table. *uzzuda* and *dde* use the same music as their `[UCC]` versions, and their charts are almost the same. The other three have no title or artist anywhere in the game files: they're named from the file names (edit `CUT_SONGS` to change that). |
+| The 24 `sv_` charts | 24 | Copied as `<title> [SV]`, each on its own difficulty tab. The Secret Room copies stay. |
+
+The song table's note count and max score are worked out from the chart: count the rows with a note on one of the 4 lanes (event types 20, 30, 40 and -1 don't count), then max score = Σ min(2620 + 20·i, 5200) + Σ (1000·k + 2000) for every 10 notes − 14180. Both match almost all of the stock entries. Song length comes from the Ogg file, and levels from the closest stock charts by note count.
+
+Not added: `sv_006_joyfullife`, `sv_007_docbbak` and `sv_008_tothesky` name music files that aren't in the game, and 7 more chart sets (`iLoveyou`, `balloon`, `DIY`, `ohmyjulia`, `shout`, `jeonpinom`, `papicodisco`) have no music either.
+
+> Run `add` **after** `text/astro_text.py apply --install`, which rebuilds `ARDB.gin` from the Korean original.
 
 ---
 
