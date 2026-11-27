@@ -79,9 +79,9 @@ AstroRanger_Play.exe "C:\Program Files (x86)\AstroRanger"
 ## Exe patches
 
 ```sh
-python patches/astro_patch.py --game "./AstroRanger"            # apply all
-python patches/astro_patch.py --game "./AstroRanger" versus     # apply one
-python patches/astro_patch.py --game "./AstroRanger" --revert   # undo
+python patches/astro_patch.py --game "/path/to/AstroRanger"            # apply all
+python patches/astro_patch.py --game "/path/to/AstroRanger" versus     # apply one
+python patches/astro_patch.py --game "/path/to/AstroRanger" --revert   # undo
 python /path/to/astro_patch.py                                         # from inside the game folder
 ```
 
